@@ -17,6 +17,8 @@ public class MainForm : Form
     System.Windows.Forms.Timer timer = new System.Windows.Forms.Timer();
     int left;
     Typer typer;
+    NotifyIcon tray = new NotifyIcon();
+    bool allowShow, quitting;
     string cfg = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "settings.txt");
 
     public MainForm()
@@ -60,8 +62,83 @@ public class MainForm : Form
         stop.Click += (s, e) => { if (typer != null) typer.Stop = true; if (timer.Enabled) Done("Stopped by you."); };
         clear.Click += (s, e) => { box.Clear(); box.Focus(); };
         timer.Interval = 1000; timer.Tick += Tick;
-        Load += (s, e) => LoadCfg();
-        FormClosing += (s, e) => { if (typer != null) typer.Stop = true; SaveCfg(); };
+        allowShow = !File.Exists(cfg);     // the window opens by itself only on the first run
+        LoadCfg();
+        SetupTray();
+        FormClosing += (s, e) =>
+        {
+            SaveCfg();
+            if (e.CloseReason == CloseReason.UserClosing && !quitting) { e.Cancel = true; Hide(); return; }
+            if (typer != null) typer.Stop = true;
+            tray.Visible = false;
+        };
+    }
+
+    // ---- Runs in the tray, next to the clock ----
+    const string RunKey = @"Software\Microsoft\Windows\CurrentVersion\Run";
+
+    void SetupTray()
+    {
+        try { Icon = Icon.ExtractAssociatedIcon(Application.ExecutablePath); } catch (Exception) { Icon = SystemIcons.Application; }
+        ToolStripMenuItem auto = new ToolStripMenuItem("Start with Windows");
+        auto.Click += (s, e) => ToggleAutoStart();
+        ContextMenuStrip menu = new ContextMenuStrip();
+        menu.Items.Add("Open Auto Typer", null, (s, e) => ShowWindow());
+        menu.Items.Add(auto);
+        menu.Items.Add(new ToolStripSeparator());
+        menu.Items.Add("Exit", null, (s, e) => Quit());
+        menu.Opening += (s, e) => auto.Checked = AutoStart();
+        tray.Icon = Icon;
+        tray.Text = "Auto Typer - Ctrl+Alt+V types the copied text";
+        tray.ContextMenuStrip = menu;
+        tray.MouseDoubleClick += (s, e) => { if (e.Button == MouseButtons.Left) ShowWindow(); };
+        tray.Visible = true;
+    }
+
+    // Keeps the window hidden at start but still creates it, so the hotkey works.
+    protected override void SetVisibleCore(bool value)
+    {
+        if (value && !allowShow)
+        {
+            if (!IsHandleCreated) CreateHandle();
+            value = false;
+        }
+        base.SetVisibleCore(value);
+    }
+
+    void ShowWindow()
+    {
+        allowShow = true;
+        Show();
+        WindowState = FormWindowState.Normal;
+        Activate();
+    }
+
+    void Quit()
+    {
+        quitting = true;
+        if (typer != null) typer.Stop = true;
+        SaveCfg();
+        tray.Visible = false;
+        Application.Exit();
+    }
+
+    static string RunValue() { return "\"" + Application.ExecutablePath + "\""; }
+
+    static bool AutoStart()
+    {
+        using (Microsoft.Win32.RegistryKey k = Microsoft.Win32.Registry.CurrentUser.OpenSubKey(RunKey))
+            return k != null && RunValue().Equals(k.GetValue("AutoTyper") as string, StringComparison.OrdinalIgnoreCase);
+    }
+
+    void ToggleAutoStart()
+    {
+        try
+        {
+            using (Microsoft.Win32.RegistryKey k = Microsoft.Win32.Registry.CurrentUser.CreateSubKey(RunKey))
+                if (AutoStart()) k.DeleteValue("AutoTyper", false); else k.SetValue("AutoTyper", RunValue());
+        }
+        catch (Exception ex) { tray.ShowBalloonTip(4000, "Auto Typer", ex.Message, ToolTipIcon.Warning); }
     }
 
     static Label Lbl(string s) { Label l = new Label(); l.Text = s; l.AutoSize = true; l.Margin = new Padding(3, 7, 3, 0); return l; }
@@ -97,12 +174,16 @@ public class MainForm : Form
     {
         base.OnHandleCreated(e);
         if (!RegisterHotKey(Handle, 1, 0x4003, 0x56))   // Ctrl + Alt + no-repeat, V
-            status.Text = "Ctrl+Alt+V is used by another program (or Auto Typer is already open).";
+        {
+            status.Text = "Ctrl+Alt+V is used by another program.";
+            tray.ShowBalloonTip(4000, "Auto Typer", status.Text, ToolTipIcon.Warning);
+        }
     }
 
     protected override void WndProc(ref Message m)
     {
         if (m.Msg == 0x0312) { Hotkey(); return; }
+        if (m.Msg == ShowMsg) { ShowWindow(); return; }
         base.WndProc(ref m);
     }
 
@@ -171,7 +252,7 @@ public class MainForm : Form
         start.Enabled = true; stop.Enabled = false;
         Text = "Auto Typer"; status.Text = msg;
         if (!fromHotkey) WindowState = FormWindowState.Normal;
-        else if (!ok) { System.Media.SystemSounds.Exclamation.Play(); Text = "Auto Typer - " + msg; }
+        else if (!ok) { Text = "Auto Typer - " + msg; tray.ShowBalloonTip(4000, "Auto Typer", msg, ToolTipIcon.Warning); }
     }
 
     // Only the options are saved, never the text.
@@ -192,12 +273,27 @@ public class MainForm : Form
     }
 
     [System.Runtime.InteropServices.DllImport("user32.dll")] static extern bool SetProcessDPIAware();
+    [System.Runtime.InteropServices.DllImport("user32.dll", CharSet = System.Runtime.InteropServices.CharSet.Unicode)] static extern int RegisterWindowMessage(string name);
+    [System.Runtime.InteropServices.DllImport("user32.dll")] static extern bool PostMessage(IntPtr h, int msg, IntPtr w, IntPtr l);
+    [System.Runtime.InteropServices.DllImport("user32.dll")] static extern bool AllowSetForegroundWindow(int pid);
+    static readonly int ShowMsg = RegisterWindowMessage("AutoTyper.ShowWindow");
+
     [STAThread]
     static void Main()
     {
-        SetProcessDPIAware();
-        Application.EnableVisualStyles();
-        Application.SetCompatibleTextRenderingDefault(false);
-        Application.Run(new MainForm());
+        bool first;
+        using (Mutex one = new Mutex(true, "AutoTyper.SingleInstance", out first))
+        {
+            if (!first)     // already in the tray: open its window instead of a second copy
+            {
+                AllowSetForegroundWindow(-1);
+                PostMessage((IntPtr)0xFFFF, ShowMsg, IntPtr.Zero, IntPtr.Zero);
+                return;
+            }
+            SetProcessDPIAware();
+            Application.EnableVisualStyles();
+            Application.SetCompatibleTextRenderingDefault(false);
+            Application.Run(new MainForm());
+        }
     }
 }

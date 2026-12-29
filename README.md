@@ -6,7 +6,9 @@
 
 Copy any text, click any window, press **Ctrl+Alt+V**. Auto Typer enters the text key by key, like a real keyboard. Remote desktops, VM consoles and web terminals see normal typing, so it works where the clipboard does not.
 
-One 30 KB file. No install. No internet connection. No saved text.
+It runs quietly **in the tray, next to the clock**. No window to keep open.
+
+One small file. No install. No internet connection. No saved text.
 
 ### [⬇ Download AutoTyper.exe](https://github.com/mones2/AutoTyper/raw/main/AutoTyper.exe)
 
@@ -24,6 +26,8 @@ One 30 KB file. No install. No internet connection. No saved text.
 | Feature | What it does |
 |---|---|
 | **Global hotkey** | `Ctrl+Alt+V` types your copied text into the window in front |
+| **Runs in the tray** | Stays next to the clock, with no window in your way |
+| **Start with Windows** | Turn it on once from the tray menu and it is always ready |
 | **Hardware-style keys** | Sends keyboard scan codes, which remote and console windows understand |
 | **4 speeds** | From fast local typing to extra safe for slow connections |
 | **Focus protection** | Stops at once if another window comes to the front |
@@ -40,14 +44,21 @@ One 30 KB file. No install. No internet connection. No saved text.
 
 ### Quick way
 
-1. Open Auto Typer and leave it running.
+1. Start Auto Typer. It waits in the tray, next to the clock.
 2. Copy your text.
 3. Click the target window.
 4. Press `Ctrl+Alt+V`.
 
+### Tray icon
+
+- **Double-click** it to open the window.
+- **Right-click** it for *Open*, *Start with Windows* and *Exit*.
+- Closing the window with **X** only hides it. Auto Typer keeps running.
+- The window opens by itself only the first time. If you don't see the icon, click the **^** arrow near the clock.
+
 ### Countdown way
 
-1. Paste your text into Auto Typer.
+1. Double-click the tray icon and paste your text.
 2. Choose the delay and speed.
 3. Press **Start** (`Ctrl+Enter`).
 4. Click the target window before the countdown ends.
