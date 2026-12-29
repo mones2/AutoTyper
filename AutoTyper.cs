@@ -19,6 +19,8 @@ public class MainForm : Form
     Typer typer;
     NotifyIcon tray = new NotifyIcon();
     bool allowShow, quitting;
+    StopWatcher watcher = new StopWatcher();
+    DateTime stoppedAt = DateTime.MinValue;
     string cfg = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "settings.txt");
 
     public MainForm()
@@ -57,7 +59,7 @@ public class MainForm : Form
         t.Controls.Add(bar, 0, 3); t.Controls.Add(status, 0, 4); t.Controls.Add(row3, 0, 5);
         Controls.Add(t);
 
-        status.Text = "Quick way: copy text, click the target window, press Ctrl+Alt+V. Esc stops.";
+        status.Text = "Quick way: copy text, click the target window, press Ctrl+Alt+V. Any key or click stops.";
         start.Click += (s, e) => Begin();
         stop.Click += (s, e) => { if (typer != null) typer.Stop = true; if (timer.Enabled) Done("Stopped by you."); };
         clear.Click += (s, e) => { box.Clear(); box.Focus(); };
@@ -190,6 +192,7 @@ public class MainForm : Form
     void Hotkey()
     {
         if (!start.Enabled) return;     // already typing or counting down
+        if ((DateTime.Now - stoppedAt).TotalMilliseconds < 1000) return;   // these keys were pressed to stop
         fromHotkey = true;
         string text = "";
         try { text = Clipboard.GetText(); } catch (Exception) { }
@@ -226,6 +229,7 @@ public class MainForm : Form
             Ui(() => bar.Value = p);
         };
         Typer ty = typer;
+        watcher.Start(() => { ty.Stop = true; stoppedAt = DateTime.Now; });
         Thread th = new Thread(() =>
         {
             string msg; bool ok = false;
@@ -248,7 +252,7 @@ public class MainForm : Form
 
     void Done(string msg, bool ok = false)
     {
-        timer.Stop(); typer = null;
+        timer.Stop(); watcher.End(); typer = null;
         start.Enabled = true; stop.Enabled = false;
         Text = "Auto Typer"; status.Text = msg;
         if (!fromHotkey) WindowState = FormWindowState.Normal;

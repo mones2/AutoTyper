@@ -31,7 +31,7 @@ One small file. No install. No internet connection. No saved text.
 | **Hardware-style keys** | Sends keyboard scan codes, which remote and console windows understand |
 | **4 speeds** | From fast local typing to extra safe for slow connections |
 | **Focus protection** | Stops at once if another window comes to the front |
-| **Instant stop** | Press `Esc` at any time |
+| **Instant stop** | Press any key or click the mouse, and typing stops at once |
 | **Safe last line** | The hotkey removes the final Enter, so the last command does not run by accident |
 | **Code friendly** | Can undo editor auto-indent and turn tabs into 2 spaces |
 | **Caps Lock aware** | Letters come out right even when Caps Lock is on |
@@ -47,7 +47,7 @@ One small file. No install. No internet connection. No saved text.
 1. Start Auto Typer. It waits in the tray, next to the clock.
 2. Copy your text.
 3. Click the target window.
-4. Press `Ctrl+Alt+V`.
+4. Press `Ctrl+Alt+V`. To stop, press any key or click the mouse.
 
 ### Tray icon
 
@@ -74,6 +74,8 @@ One small file. No install. No internet connection. No saved text.
 
 ## Good to know
 
+- Don't touch the keyboard or click while it types, because that stops it. Moving the mouse is fine.
+- To notice your key press or click, it watches the keyboard and mouse only while typing. Nothing is saved.
 - The target window's keyboard must be **English**. Switch with `Win+Space`.
 - Characters that are not on the English keyboard may be missing in remote windows.
 - If the target app runs as Administrator, run Auto Typer as Administrator too.

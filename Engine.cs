@@ -6,6 +6,69 @@ using System.Threading;
 
 public class TypingStopped : Exception { public TypingStopped(string m) : base(m) { } }
 
+// While typing, any real key press or mouse click stops it. Active only during typing.
+// It looks only at "a key or button went down"; nothing is stored.
+public class StopWatcher
+{
+    delegate IntPtr Proc(int code, IntPtr msg, IntPtr data);
+    [DllImport("user32.dll", SetLastError = true)] static extern IntPtr SetWindowsHookExW(int id, Proc p, IntPtr module, uint thread);
+    [DllImport("user32.dll")] static extern bool UnhookWindowsHookEx(IntPtr h);
+    [DllImport("user32.dll")] static extern IntPtr CallNextHookEx(IntPtr h, int code, IntPtr msg, IntPtr data);
+    [DllImport("kernel32.dll", CharSet = CharSet.Unicode)] static extern IntPtr GetModuleHandleW(string name);
+    [DllImport("user32.dll")] static extern short GetAsyncKeyState(int vk);
+
+    readonly Proc keyProc, mouseProc;
+    readonly bool[] held = new bool[256];     // keys still down from the hotkey
+    IntPtr keyHook, mouseHook;
+    Action onStop;
+
+    public StopWatcher() { keyProc = Key; mouseProc = Mouse; }
+
+    public void Start(Action stop)
+    {
+        End();
+        onStop = stop;
+        for (int i = 0; i < 256; i++) held[i] = (GetAsyncKeyState(i) & 0x8000) != 0;
+        IntPtr m = GetModuleHandleW(null);
+        keyHook = SetWindowsHookExW(13, keyProc, m, 0);
+        mouseHook = SetWindowsHookExW(14, mouseProc, m, 0);
+    }
+
+    public void End()
+    {
+        if (keyHook != IntPtr.Zero) UnhookWindowsHookEx(keyHook);
+        if (mouseHook != IntPtr.Zero) UnhookWindowsHookEx(mouseHook);
+        keyHook = mouseHook = IntPtr.Zero;
+        onStop = null;
+    }
+
+    static bool IsModifier(int vk) { return (vk >= 16 && vk <= 18) || vk == 91 || vk == 92 || (vk >= 160 && vk <= 165); }
+
+    IntPtr Key(int code, IntPtr msg, IntPtr data)
+    {
+        if (code >= 0 && (Marshal.ReadInt32(data, 8) & 0x10) == 0)      // 0x10 = sent by a program, such as our own typing
+        {
+            int vk = Marshal.ReadInt32(data) & 0xFF;
+            bool down = (int)msg == 0x100 || (int)msg == 0x104;
+            if (!down) held[vk] = false;
+            else if (!held[vk] && onStop != null)
+            {
+                onStop();
+                if (!IsModifier(vk)) return (IntPtr)1;                  // the key that stops is not typed into the window
+            }
+        }
+        return CallNextHookEx(keyHook, code, msg, data);
+    }
+
+    IntPtr Mouse(int code, IntPtr msg, IntPtr data)
+    {
+        int m = (int)msg;
+        bool press = m == 0x201 || m == 0x204 || m == 0x207 || m == 0x20B;
+        if (code >= 0 && press && (Marshal.ReadInt32(data, 12) & 1) == 0 && onStop != null) onStop();
+        return CallNextHookEx(mouseHook, code, msg, data);
+    }
+}
+
 public class Typer
 {
     [StructLayout(LayoutKind.Sequential)]
@@ -96,7 +159,7 @@ public class Typer
     }
 
     static bool Down(int vk) { return (GetAsyncKeyState(vk) & 0x8000) != 0; }
-    static bool ModifierHeld() { return Down(16) || Down(17) || Down(18) || Down(91) || Down(92); }
+    static bool ModifierHeld() { return Down(16) || Down(17) || Down(18) || Down(91) || Down(92) || Down(0x56); }   // 0x56 = V of the hotkey
 
     void Check()
     {
