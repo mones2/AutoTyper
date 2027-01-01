@@ -4,6 +4,8 @@
 
 **Can't paste? Auto Typer types it for you.**
 
+> 💡 **Inspired by an idea of [Hussam Alsayahien (حسام صياحين)](https://github.com/hosamkefah)**, the author of the original Auto Typer for Linux.
+
 Copy any text, click any window, press **Ctrl+Alt+V**. Auto Typer enters the text key by key, like a real keyboard. Remote desktops, VM consoles and web terminals see normal typing, so it works where the clipboard does not.
 
 It runs quietly **in the tray, next to the clock**. No window to keep open.
@@ -92,6 +94,7 @@ C:\Windows\Microsoft.NET\Framework64\v4.0.30319\csc.exe /target:winexe /win32ico
 
 ## Credits and license
 
-Windows version by [mones2](https://github.com/mones2), based on Auto Typer for Linux by Hussam Alsayahien.
+- **Idea and original:** [Hussam Alsayahien (حسام صياحين)](https://github.com/hosamkefah), who made Auto Typer for Linux. This project is inspired by it.
+- **Windows version:** [mones2](https://github.com/mones2)
 
 [MIT License](LICENSE)
